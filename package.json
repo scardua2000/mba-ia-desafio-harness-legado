@@ -3,6 +3,13 @@
   "private": true,
   "scripts": {
     "up": "node scripts/up.mjs",
-    "down": "node scripts/down.mjs"
+    "down": "node scripts/down.mjs",
+    "gates": "node scripts/gates.mjs"
+  },
+  "devDependencies": {
+    "eslint": "9.39.4",
+    "knip": "5.85.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.56.1"
   }
 }
