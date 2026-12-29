@@ -1,5 +1,6 @@
-import { formatTicketRef } from './ticket-service'
+import { formatTicketRef } from '../domain/ticket-ref'
+import { log } from '../logger'
 
 export function notifyAssignee(ticket: { id: string; title: string }, assigneeId: string) {
-  console.log(`[notificacao] chamado ${formatTicketRef(ticket)} atribuido para ${assigneeId}`)
+  log(`[notificacao] chamado ${formatTicketRef(ticket)} atribuido para ${assigneeId}`)
 }
