@@ -10,7 +10,7 @@ Os exemplos ficam aqui, fora de `api/src` e `web/src`, com extensão `.modelo` p
 
 ```bash
 cp harness/violacoes/R1.ts.modelo api/src/services/exemplo-r1.ts
-npm run gates        # lista: R1 api/src/services/exemplo-r1.ts
+npm run gates        # lista: R1 api/src/services/exemplo-r1.ts (e G10, porque o arquivo copiado não é usado)
 rm api/src/services/exemplo-r1.ts
 ```
 
@@ -22,6 +22,6 @@ rm api/src/services/exemplo-r1.ts
 
 ```bash
 cp harness/violacoes/R2.ts.modelo api/src/services/exemplo-r2.ts
-npm run gates        # lista: R2 api/src/services/exemplo-r2.ts
+npm run gates        # lista: R2 api/src/services/exemplo-r2.ts (e G2, por causa do any, e G10)
 rm api/src/services/exemplo-r2.ts
 ```
