@@ -25,7 +25,7 @@ function containsAny(text: string, words: string[]) {
   return words.some((w) => text.includes(w))
 }
 
-export function classifyFake(ticket: TicketInput): Classification {
+function classifyFake(ticket: TicketInput): Classification {
   if (ticket.title.toLowerCase().includes('[falha-ia]')) {
     throw new Error('classificacao falhou')
   }
@@ -44,7 +44,7 @@ export function classifyFake(ticket: TicketInput): Classification {
   return { category, priority }
 }
 
-export function suggestReplyFake(input: { customerName: string; title: string }) {
+function suggestReplyFake(input: { customerName: string; title: string }) {
   return `Olá, ${input.customerName}! Recebemos o seu chamado "${input.title}" e a nossa equipe já está analisando.`
 }
 
