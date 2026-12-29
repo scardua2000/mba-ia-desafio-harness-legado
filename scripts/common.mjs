@@ -32,6 +32,25 @@ export function run(command, args, options = {}) {
   if (result.error || result.status !== 0) throw new Error(`${command} falhou: ${result.error?.message || result.status}`)
 }
 
+export function ensureDependencies(output = "inherit") {
+  const stdio = output === "stderr" ? ["ignore", 2, 2] : "inherit"
+  const npmCli = process.env.npm_execpath
+  const install = cwd => npmCli && npmCli.endsWith(".js")
+    ? spawnSync(process.execPath, [npmCli, "ci", "--no-audit", "--no-fund"], { cwd, stdio })
+    : spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", ["ci", "--no-audit", "--no-fund"], { cwd, stdio, shell: process.platform === "win32" })
+  for (const folder of [".", "api", "web"]) {
+    const cwd = path.join(root, folder)
+    if (existsSync(path.join(cwd, "node_modules", ".package-lock.json"))) continue
+    const result = install(cwd)
+    if (result.error || result.status !== 0) throw new Error("npm ci falhou em " + folder)
+  }
+  if (!existsSync(path.join(root, "api", "node_modules", ".prisma", "client", "index.d.ts"))) {
+    const prisma = path.join(root, "api", "node_modules", "prisma", "build", "index.js")
+    const result = spawnSync(process.execPath, [prisma, "generate"], { cwd: path.join(root, "api"), stdio })
+    if (result.error || result.status !== 0) throw new Error("prisma generate falhou")
+  }
+}
+
 export function compose(args, state, options = {}) {
   return run('docker', ['compose', '-p', project, '-f', path.join(root, 'docker-compose.yml'), ...args], {
     env: { ...process.env, BALCAO_DB: database, BALCAO_DB_PORT: String(state.dbPort) }, ...options,

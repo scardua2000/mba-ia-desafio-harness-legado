@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import path from 'node:path'
-import { choosePort, compose, control, database, directory, id, project, randomSecret, readState, root, run, saveState, sleep, uploads } from './common.mjs'
+import { choosePort, compose, control, ensureDependencies, database, directory, id, project, randomSecret, readState, root, run, saveState, sleep, uploads } from './common.mjs'
 
 async function waitFor(label, test, milliseconds = 60000) {
   const until = Date.now() + milliseconds
@@ -43,18 +43,12 @@ async function main() {
   if (!state.dbPort) state.dbPort = await choosePort(old?.dbPort, [state.apiPort, state.frontPort])
   state.databaseUrl = `postgresql://balcao:balcao@127.0.0.1:${state.dbPort}/${database}`
   saveState(state)
-  const npm = process.env.npm_execpath
   const env = { ...process.env, DATABASE_URL: state.databaseUrl, JWT_SECRET: state.jwtSecret, AI_MODE: 'fake', UPLOAD_DIR: uploads, PORT: String(state.apiPort), FRONT_PORT: String(state.frontPort) }
   let startedSupervisor = false
   let startedDatabase = false
   try {
     activateHook()
-    for (const folder of ['.', 'api', 'web']) {
-      if (!existsSync(path.join(root, folder, 'node_modules', '.package-lock.json'))) {
-        if (npm && npm.endsWith('.js')) run(process.execPath, [npm, 'ci'], { cwd: path.join(root, folder) })
-        else run(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['ci'], { cwd: path.join(root, folder), shell: process.platform === 'win32' })
-      }
-    }
+    ensureDependencies()
     const prisma = path.join(root, 'api', 'node_modules', 'prisma', 'build', 'index.js')
     const tsx = path.join(root, 'api', 'node_modules', 'tsx', 'dist', 'cli.mjs')
     run(process.execPath, [prisma, 'generate'], { cwd: path.join(root, 'api'), env })
