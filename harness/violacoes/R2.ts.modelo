@@ -1,0 +1,3 @@
+export function exemploR2(req: unknown) {
+  return (req as any).user
+}
