@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, openSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import path from 'node:path'
 import { choosePort, compose, control, database, directory, id, project, randomSecret, readState, root, run, saveState, sleep, uploads } from './common.mjs'
 
@@ -12,6 +12,11 @@ async function waitFor(label, test, milliseconds = 60000) {
   throw new Error(`Tempo esgotado aguardando ${label}`)
 }
 
+function activateHook() {
+  run('git', ['config', 'core.hooksPath', '.githooks'])
+  try { chmodSync(path.join(root, '.githooks', 'pre-commit'), 0o755) } catch {}
+}
+
 async function main() {
   const docker = spawnSync('docker', ['info', '--format', '{{.ServerVersion}}'], { stdio: 'ignore' })
   if (docker.error || docker.status !== 0) throw new Error('Docker indisponível: instale/inicie o Docker e confirme que docker compose funciona.')
@@ -20,7 +25,7 @@ async function main() {
   if (running?.id === id && !running.stopping) {
     const ready = await Promise.all([fetch(`http://127.0.0.1:${old.apiPort}/api/health`).then(r => r.ok).catch(() => false), fetch(`http://127.0.0.1:${old.frontPort}/`).then(r => r.ok).catch(() => false)])
     if (ready.every(Boolean)) {
-      run('git', ['config', 'core.hooksPath', '.githooks'])
+      activateHook()
       print(old)
       return
     }
@@ -43,7 +48,7 @@ async function main() {
   let startedSupervisor = false
   let startedDatabase = false
   try {
-    run('git', ['config', 'core.hooksPath', '.githooks'])
+    activateHook()
     for (const folder of ['.', 'api', 'web']) {
       if (!existsSync(path.join(root, folder, 'node_modules', '.package-lock.json'))) {
         if (npm && npm.endsWith('.js')) run(process.execPath, [npm, 'ci'], { cwd: path.join(root, folder) })

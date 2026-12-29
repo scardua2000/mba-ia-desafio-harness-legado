@@ -1,0 +1,6 @@
+#!/bin/sh
+echo "pre-commit: rodando tipo (G1) e lint (G2) antes do commit"
+if ! node scripts/gates.mjs G1 G2; then
+  echo "pre-commit: commit bloqueado, corrija as violações G1/G2 acima" >&2
+  exit 1
+fi
