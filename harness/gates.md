@@ -23,4 +23,4 @@ Os testes não são excluídos da verificação: eles entram como entradas na pa
 
 ## Provas
 
-`node scripts/provar-gates.mjs` planta 48 formas de violação, uma por vez, confere a linha esperada, desfaz, e roda uma rodada com todas as regras juntas.
+`node scripts/provar-gates.mjs` planta cada forma de violação (inclusive as de G10: export só de teste, export de produção que não pode ser acusado e dependência sem uso), uma por vez, confere a linha esperada, desfaz, confere o bit executável do hook no índice e roda uma rodada com todas as regras juntas.

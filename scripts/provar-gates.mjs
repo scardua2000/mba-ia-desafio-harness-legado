@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { root } from './common.mjs'
 
@@ -57,6 +57,44 @@ const cases = [
   ['R2 as unknown as', ['R2'], { [`${api}/p-r2d.ts`]: 'export const u = (req: object) => (req as unknown as { user: string }).user\n' }, ['R2 api/src/services/p-r2d.ts']],
 ]
 
+const g10 = [
+  {
+    name: 'G10 arquivo e exports só de teste',
+    files: {
+      [`${api}/p-g10a.ts`]: 'export function arredondar(valor: number): number {\n  return Math.round(valor)\n}\n\nexport function truncar(valor: number): number {\n  return Math.trunc(valor)\n}\n',
+      [`${api}/p-g10a.test.ts`]: "import { expect, it } from 'vitest'\nimport { arredondar } from './p-g10a'\nit('arredonda', () => expect(arredondar(2.6)).toBe(3))\n",
+    },
+    expect: ['G10 api/src/services/p-g10a.ts', 'G10 api/src/services/p-g10a.ts arredondar', 'G10 api/src/services/p-g10a.ts truncar'],
+  },
+  {
+    name: 'G10 export e tipo só de teste em arquivo que a produção usa',
+    files: {
+      [`${api}/p-g10b.test.ts`]: "import { expect, it } from 'vitest'\nimport { pG10Teste, type PG10Tipo } from './notification-service'\nit('usa', () => {\n  const t: PG10Tipo = { ok: true }\n  expect(pG10Teste()).toBe(1)\n  expect(t.ok).toBe(true)\n})\n",
+    },
+    edits: { [`${api}/notification-service.ts`]: content => `${content}\nexport function pG10Teste() {\n  return 1\n}\n\nexport type PG10Tipo = { ok: true }\n` },
+    expect: ['G10 api/src/services/notification-service.ts pG10Teste', 'G10 api/src/services/notification-service.ts PG10Tipo'],
+  },
+  {
+    name: 'G10 export usado pela produção NÃO é denunciado',
+    files: {
+      [`${api}/p-g10c.ts`]: 'export function pG10Producao() {\n  return 2\n}\n\nexport type PG10TipoProducao = { ok: true }\n',
+      [`${api}/p-g10c.test.ts`]: "import { expect, it } from 'vitest'\nimport { pG10Producao } from './p-g10c'\nit('usa', () => expect(pG10Producao()).toBe(2))\n",
+    },
+    edits: { 'api/src/main.ts': content => `import { pG10Producao, type PG10TipoProducao } from './services/p-g10c'\n${content}\nconst marcador: PG10TipoProducao = { ok: true }\nlog(String(pG10Producao()) + String(marcador.ok))\n` },
+    expect: [],
+    absent: ['p-g10c'],
+  },
+  {
+    name: 'G10 dependência nova sem uso, com o nome',
+    files: {},
+    edits: {
+      'api/package.json': content => content.replace('"dependencies": {', '"dependencies": {\n    "left-pad": "1.3.0",'),
+      'web/package.json': content => content.replace('"devDependencies": {', '"devDependencies": {\n    "is-even": "1.0.0",'),
+    },
+    expect: ['G10 api/package.json left-pad', 'G10 web/package.json is-even'],
+  },
+]
+
 const combined = {
   name: 'rodada com várias regras ao mesmo tempo',
   files: {
@@ -85,6 +123,20 @@ function plant(files) {
 function undo(files) {
   for (const file of Object.keys(files)) rmSync(path.join(root, file), { force: true })
 }
+function edit(edits = {}) {
+  const originals = {}
+  for (const [file, transform] of Object.entries(edits)) {
+    const original = readFileSync(path.join(root, file), 'utf8')
+    originals[file] = original
+    const changed = transform(original)
+    if (changed === original) throw new Error(`edição não aplicada em ${file}`)
+    writeFileSync(path.join(root, file), changed)
+  }
+  return originals
+}
+function restore(originals) {
+  for (const [file, content] of Object.entries(originals)) writeFileSync(path.join(root, file), content)
+}
 function gates(rules) {
   const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'gates.mjs'), ...rules], { cwd: root, encoding: 'utf8' })
   return { lines: result.stdout.split('\n').filter(Boolean), code: result.status }
@@ -109,7 +161,25 @@ for (const [name, rules, files, expected] of cases) {
   }
 }
 
+for (const item of g10) {
+  if (only.length && !only.some(prefix => item.name.startsWith(prefix))) continue
+  plant(item.files)
+  const originals = edit(item.edits)
+  try {
+    const { lines, code } = gates(['G10'])
+    const missing = item.expect.filter(want => !lines.some(line => line === want || line.startsWith(`${want} `)))
+    const present = (item.absent || []).filter(text => lines.some(line => line.includes(text)))
+    const ok = item.absent?.length ? code === 0 && !present.length : code !== 0 && !missing.length
+    report(item.name, ok, [missing.length ? `ausente: ${missing.join(', ')}` : '', present.length ? `denunciado indevidamente: ${present.join(', ')}` : '', ...lines.filter(line => item.expect.some(want => line.startsWith(want)))].filter(Boolean).join(' | '))
+  } finally {
+    restore(originals)
+    undo(item.files)
+  }
+}
+
 if (!only.length) {
+  const mode = spawnSync('git', ['ls-files', '-s', '.githooks/pre-commit'], { cwd: root, encoding: 'utf8' }).stdout
+  report('hook versionado com bit executável (100755) no índice', mode.startsWith('100755 '), mode.trim())
   plant(combined.files)
   try {
     const { lines, code } = gates([])
